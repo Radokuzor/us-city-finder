@@ -872,7 +872,7 @@
   }
 
   function copyKw(el, text) {
-    navigator.clipboard.writeText(text).then(() => {+
+    navigator.clipboard.writeText(text).then(() => {
       const orig = el.textContent;
       el.textContent = '✓ copied';
       el.style.borderColor = 'var(--accent)';
