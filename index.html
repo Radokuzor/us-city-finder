@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>US City Income & Population Explorer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: #2a2a3a;
+    --accent: #00ff88;
+    --accent2: #7b61ff;
+    --text: #e8e8f0;
+    --muted: #6b6b8a;
+    --danger: #ff4466;
+    --warn: #ffaa00;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,136,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,136,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 40px 24px;
+  }
+
+  /* Header */
+  header {
+    margin-bottom: 40px;
+  }
+
+  .eyebrow {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  h1 {
+    font-size: clamp(28px, 5vw, 52px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+  }
+
+  h1 span {
+    color: var(--accent);
+  }
+
+  .subtitle {
+    margin-top: 10px;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 400;
+  }
+
+  /* Control Panel */
+  .controls {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 28px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+    align-items: end;
+  }
+
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  label {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .input-wrap {
+    position: relative;
+  }
+
+  .input-wrap .prefix {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    color: var(--accent);
+    pointer-events: none;
+  }
+
+  input[type="number"], select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 14px;
+    padding: 12px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    -moz-appearance: textfield;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+  .has-prefix input[type="number"] {
+    padding-left: 30px;
+  }
+
+  input[type="number"]:focus, select:focus {
+    border-color: var(--accent);
+  }
+
+  select option { background: var(--surface2); }
+
+  .btn {
+    padding: 13px 24px;
+    border-radius: 8px;
+    border: none;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.03em;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+    width: 100%;
+  }
+
+  .btn-primary:hover { background: #00e07a; transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--accent2);
+    border: 1px solid var(--accent2);
+    width: 100%;
+  }
+
+  .btn-secondary:hover { background: rgba(123,97,255,0.1); }
+  .btn-secondary:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  /* Stats Bar */
+  .stats-bar {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+
+  .stat-pill {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    padding: 8px 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .stat-pill .val {
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  /* Status */
+  .status {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 20px;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+  }
+
+  .status.visible { display: flex; }
+
+  .spinner {
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .status-text { color: var(--muted); }
+  .status-text strong { color: var(--accent); }
+
+  /* Error */
+  .error-box {
+    display: none;
+    padding: 16px 20px;
+    background: rgba(255,68,102,0.08);
+    border: 1px solid rgba(255,68,102,0.3);
+    border-radius: 10px;
+    margin-bottom: 20px;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    color: var(--danger);
+  }
+  .error-box.visible { display: block; }
+
+  /* Niche Panel */
+  .niche-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 28px;
+    display: none;
+  }
+  .niche-panel.visible { display: block; }
+  .niche-panel-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 16px;
+  }
+  .niche-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .niche-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: center;
+  }
+  .niche-card:hover { border-color: var(--accent2); }
+  .niche-card.active { border-color: var(--accent); background: rgba(0,255,136,0.07); }
+  .niche-card .niche-icon { font-size: 22px; margin-bottom: 6px; }
+  .niche-card .niche-name { font-size: 12px; font-weight: 700; margin-bottom: 4px; }
+  .niche-card .niche-cpc { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--accent); }
+
+  .keyword-panel {
+    display: none;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+  }
+  .keyword-panel.visible { display: block; }
+
+  .niche-stats {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+  }
+  .niche-stat {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .niche-stat span { color: var(--accent); font-weight: 700; font-size: 15px; display: block; margin-top: 3px; }
+
+  .kw-section-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
+    margin-top: 16px;
+  }
+  .kw-tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+  .kw-tag {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 11px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--text);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .kw-tag:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  .semrush-tip {
+    margin-top: 16px;
+    background: rgba(123,97,255,0.07);
+    border: 1px solid rgba(123,97,255,0.2);
+    border-radius: 8px;
+    padding: 12px 16px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.9;
+  }
+  .semrush-tip strong { color: var(--accent2); }
+
+  /* Opportunity score */
+  .score-high { color: #00ff88; font-weight: 700; }
+  .score-mid  { color: #ffaa00; font-weight: 700; }
+  .score-low  { color: #6b6b8a; }
+
+  /* Sort controls */
+  .table-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .result-count {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .result-count strong { color: var(--accent); }
+
+  .sort-controls {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .sort-controls span {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .sort-btn {
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .sort-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .sort-btn.active { background: rgba(0,255,136,0.1); border-color: var(--accent); color: var(--accent); }
+
+  /* Table */
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  thead th {
+    padding: 14px 18px;
+    text-align: left;
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    background: var(--surface2);
+  }
+
+  thead th:first-child { border-radius: 12px 0 0 0; }
+  thead th:last-child { border-radius: 0 12px 0 0; }
+
+  tbody tr {
+    transition: background 0.15s;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: rgba(0,255,136,0.04); }
+
+  td {
+    padding: 13px 18px;
+    white-space: nowrap;
+  }
+
+  .rank-cell {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    width: 50px;
+  }
+
+  .city-name {
+    font-weight: 600;
+    font-size: 15px;
+  }
+
+  .state-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    font-family: 'Space Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+
+  .income-cell {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .income-high { color: var(--accent); }
+  .income-mid { color: var(--warn); }
+  .income-low { color: var(--muted); }
+
+  .pop-cell {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    color: var(--text);
+  }
+
+  .pop-bar-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .pop-bar {
+    height: 4px;
+    background: var(--accent2);
+    border-radius: 2px;
+    opacity: 0.6;
+    min-width: 2px;
+  }
+
+  /* Pagination */
+  .pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin-top: 24px;
+    flex-wrap: wrap;
+  }
+
+  .page-btn {
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .page-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .page-btn.active { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 700; }
+  .page-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  .page-info {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    padding: 0 8px;
+  }
+
+  /* Empty state */
+  .empty-state {
+    display: none;
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--muted);
+  }
+
+  .empty-state.visible { display: block; }
+
+  .empty-state .big {
+    font-size: 48px;
+    margin-bottom: 12px;
+  }
+
+  .empty-state p {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+  }
+
+  /* Footer note */
+  .footnote {
+    margin-top: 32px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.8;
+    border-top: 1px solid var(--border);
+    padding-top: 20px;
+  }
+
+  .footnote a { color: var(--accent2); text-decoration: none; }
+
+  @media (max-width: 600px) {
+    .controls { grid-template-columns: 1fr 1fr; }
+    .stats-bar { gap: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="eyebrow">// rank &amp; rent research tool</div>
+    <h1>US City <span>Income &</span><br>Population Filter</h1>
+    <p class="subtitle">Live data from the US Census Bureau · ACS 5-Year Estimates</p>
+  </header>
+
+  <div class="controls">
+    <div class="control-group">
+      <label>Min Population</label>
+      <input type="number" id="minPop" placeholder="e.g. 10000" value="">
+    </div>
+    <div class="control-group">
+      <label>Max Population</label>
+      <input type="number" id="maxPop" placeholder="e.g. 500000" value="500000">
+    </div>
+    <div class="control-group">
+      <label>Min Median Income ($)</label>
+      <div class="input-wrap has-prefix">
+        <span class="prefix">$</span>
+        <input type="number" id="minIncome" placeholder="e.g. 80000" value="80000">
+      </div>
+    </div>
+    <div class="control-group">
+      <label>Max Median Income ($)</label>
+      <div class="input-wrap has-prefix">
+        <span class="prefix">$</span>
+        <input type="number" id="maxIncome" placeholder="No limit">
+      </div>
+    </div>
+    <div class="control-group">
+      <label>State (optional)</label>
+      <select id="stateFilter">
+        <option value="">All States</option>
+        <option value="01">Alabama</option><option value="02">Alaska</option>
+        <option value="04">Arizona</option><option value="05">Arkansas</option>
+        <option value="06">California</option><option value="08">Colorado</option>
+        <option value="09">Connecticut</option><option value="10">Delaware</option>
+        <option value="12">Florida</option><option value="13">Georgia</option>
+        <option value="15">Hawaii</option><option value="16">Idaho</option>
+        <option value="17">Illinois</option><option value="18">Indiana</option>
+        <option value="19">Iowa</option><option value="20">Kansas</option>
+        <option value="21">Kentucky</option><option value="22">Louisiana</option>
+        <option value="23">Maine</option><option value="24">Maryland</option>
+        <option value="25">Massachusetts</option><option value="26">Michigan</option>
+        <option value="27">Minnesota</option><option value="28">Mississippi</option>
+        <option value="29">Missouri</option><option value="30">Montana</option>
+        <option value="31">Nebraska</option><option value="32">Nevada</option>
+        <option value="33">New Hampshire</option><option value="34">New Jersey</option>
+        <option value="35">New Mexico</option><option value="36">New York</option>
+        <option value="37">North Carolina</option><option value="38">North Dakota</option>
+        <option value="39">Ohio</option><option value="40">Oklahoma</option>
+        <option value="41">Oregon</option><option value="42">Pennsylvania</option>
+        <option value="44">Rhode Island</option><option value="45">South Carolina</option>
+        <option value="46">South Dakota</option><option value="47">Tennessee</option>
+        <option value="48">Texas</option><option value="49">Utah</option>
+        <option value="50">Vermont</option><option value="51">Virginia</option>
+        <option value="53">Washington</option><option value="54">West Virginia</option>
+        <option value="55">Wisconsin</option><option value="56">Wyoming</option>
+      </select>
+    </div>
+    <div class="control-group">
+      <label>&nbsp;</label>
+      <button class="btn btn-primary" id="fetchBtn" onclick="fetchData()">Fetch Cities</button>
+    </div>
+    <div class="control-group">
+      <label>&nbsp;</label>
+      <button class="btn btn-secondary" id="exportBtn" onclick="exportCSV()" disabled>Export CSV</button>
+    </div>
+  </div>
+
+  <!-- NICHE PANEL -->
+  <div class="niche-panel" id="nichePanel">
+    <div class="niche-panel-title">// Step 2 — Select Your Niche</div>
+    <div class="niche-grid" id="nicheGrid"></div>
+    <div class="keyword-panel" id="keywordPanel"></div>
+  </div>
+
+  <div id="corsHelp" style="display:none; margin-bottom:20px; padding:20px 24px; background:rgba(123,97,255,0.08); border:1px solid rgba(123,97,255,0.3); border-radius:12px; font-family:'Space Mono',monospace; font-size:13px; line-height:2;">
+    <div style="color:#7b61ff; font-weight:700; margin-bottom:8px;">⚠ You need to run a local server — here's how:</div>
+    <div style="color:#e8e8f0;"><strong>Step 1:</strong> Open Terminal (Mac) or Command Prompt (Windows)</div>
+    <div style="color:#e8e8f0;"><strong>Step 2:</strong> Type: <span style="background:#1a1a24; padding:2px 8px; border-radius:4px; color:#00ff88;">cd Downloads</span> (or wherever this file is saved)</div>
+    <div style="color:#e8e8f0;"><strong>Step 3:</strong> Type: <span style="background:#1a1a24; padding:2px 8px; border-radius:4px; color:#00ff88;">python -m http.server 8080</span></div>
+    <div style="color:#e8e8f0;"><strong>Step 4:</strong> Open your browser and go to: <span style="background:#1a1a24; padding:2px 8px; border-radius:4px; color:#00ff88;">http://localhost:8080/us-city-finder.html</span></div>
+  </div>
+
+  <div class="status" id="status">
+    <div class="spinner"></div>
+    <span class="status-text" id="statusText">Fetching data from Census API...</span>
+  </div>
+
+  <div class="error-box" id="errorBox"></div>
+
+  <div id="resultsSection" style="display:none;">
+    <div class="stats-bar" id="statsBar"></div>
+
+    <div class="table-toolbar">
+      <div class="result-count" id="resultCount"></div>
+      <div class="sort-controls">
+        <span>Sort:</span>
+        <button class="sort-btn active" data-sort="score" onclick="setSort('score')">Opp. Score ↓</button>
+        <button class="sort-btn" data-sort="income" onclick="setSort('income')">Income ↓</button>
+        <button class="sort-btn" data-sort="population" onclick="setSort('population')">Population ↓</button>
+        <button class="sort-btn" data-sort="name" onclick="setSort('name')">A–Z</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>City</th>
+            <th>Median Income</th>
+            <th>Population</th>
+            <th>Est. CPC</th>
+            <th>Opp. Score</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+      <div class="empty-state" id="emptyState">
+        <div class="big">🔍</div>
+        <p>No cities match your filters.<br>Try adjusting the parameters.</p>
+      </div>
+    </div>
+
+    <div class="pagination" id="pagination"></div>
+  </div>
+
+  <div class="footnote">
+    DATA SOURCE: US Census Bureau · American Community Survey 5-Year Estimates (2022) ·
+    Variables: B19013_001E (Median Household Income), B01003_001E (Total Population) ·
+    <a href="https://api.census.gov" target="_blank">api.census.gov</a>
+  </div>
+
+</div>
+
+<script>
+  const CENSUS_API = 'https://api.census.gov/data/2022/acs/acs5';
+  const API_KEY = 'aea979061e0a7b399caacf3acf998bb0bd7006c4';
+
+  const STATE_NAMES = {
+    '01':'AL','02':'AK','04':'AZ','05':'AR','06':'CA','08':'CO','09':'CT',
+    '10':'DE','12':'FL','13':'GA','15':'HI','16':'ID','17':'IL','18':'IN',
+    '19':'IA','20':'KS','21':'KY','22':'LA','23':'ME','24':'MD','25':'MA',
+    '26':'MI','27':'MN','28':'MS','29':'MO','30':'MT','31':'NE','32':'NV',
+    '33':'NH','34':'NJ','35':'NM','36':'NY','37':'NC','38':'ND','39':'OH',
+    '40':'OK','41':'OR','42':'PA','44':'RI','45':'SC','46':'SD','47':'TN',
+    '48':'TX','49':'UT','50':'VT','51':'VA','53':'WA','54':'WV','55':'WI','56':'WY'
+  };
+
+  // ── NICHE DATA ──────────────────────────────────────────────
+  const NICHES = [
+    {
+      id: 'water_damage', icon: '💧', name: 'Water Damage', cpcMin: 25, cpcMax: 45, difficulty: 'Medium',
+      leadValue: '$250–$800',
+      seeds: ['water damage restoration', 'flood cleanup', 'water damage repair'],
+      intent: ['emergency water damage repair [city]', '24 hour water damage [city]', 'flooded basement cleanup [city]', 'water damage company near me', 'sewage cleanup [city]'],
+      tip: 'Filter KD < 25, CPC > $20. Emergency intent keywords convert 3x better. Target "24 hour" and "emergency" modifiers first.'
+    },
+    {
+      id: 'roofing', icon: '🏠', name: 'Roofing', cpcMin: 15, cpcMax: 35, difficulty: 'Medium',
+      leadValue: '$150–$500',
+      seeds: ['roofing contractor', 'roof repair', 'roofer'],
+      intent: ['roof repair [city]', 'roofing contractor [city]', 'roof replacement cost [city]', 'storm damage roof repair [city]', 'emergency roof repair [city]'],
+      tip: 'Post-storm keywords spike seasonally. Set up alerts. "Roof replacement" has higher CPC than "roof repair" — target both.'
+    },
+    {
+      id: 'hvac', icon: '❄️', name: 'HVAC', cpcMin: 12, cpcMax: 30, difficulty: 'Medium',
+      leadValue: '$100–$400',
+      seeds: ['HVAC repair', 'AC repair', 'furnace repair'],
+      intent: ['AC repair [city]', 'HVAC company [city]', 'furnace repair [city]', 'air conditioning repair near me', 'heater not working [city]'],
+      tip: 'Seasonal goldmine. AC keywords peak May–Aug, furnace peaks Oct–Jan. Build pages for both and rank before the season hits.'
+    },
+    {
+      id: 'foundation', icon: '🏗️', name: 'Foundation Repair', cpcMin: 20, cpcMax: 40, difficulty: 'Low',
+      leadValue: '$300–$1000',
+      seeds: ['foundation repair', 'foundation crack', 'basement waterproofing'],
+      intent: ['foundation repair [city]', 'foundation crack repair [city]', 'basement waterproofing [city]', 'sinking foundation [city]', 'foundation contractor near me'],
+      tip: 'High CPC, low competition in most mid-size cities. "Basement waterproofing" often has lower KD than generic foundation terms.'
+    },
+    {
+      id: 'plumbing', icon: '🔧', name: 'Plumbing', cpcMin: 10, cpcMax: 25, difficulty: 'High',
+      leadValue: '$80–$300',
+      seeds: ['plumber', 'plumbing repair', 'emergency plumber'],
+      intent: ['emergency plumber [city]', 'plumber near me [city]', 'burst pipe repair [city]', 'drain cleaning [city]', '24 hour plumber [city]'],
+      tip: 'Competitive niche. Focus on emergency + specific problem keywords. "Burst pipe" and "no hot water" convert better than generic "plumber".'
+    },
+    {
+      id: 'tree_service', icon: '🌳', name: 'Tree Service', cpcMin: 8, cpcMax: 18, difficulty: 'Low',
+      leadValue: '$100–$400',
+      seeds: ['tree removal', 'tree trimming', 'tree service'],
+      intent: ['tree removal [city]', 'tree trimming service [city]', 'emergency tree removal [city]', 'stump grinding [city]', 'tree cutting [city]'],
+      tip: 'One of the easiest niches to rank. Low KD across most cities. Storm damage keywords spike after weather events — great quick-flip opportunity.'
+    },
+    {
+      id: 'junk_removal', icon: '🗑️', name: 'Junk Removal', cpcMin: 5, cpcMax: 12, difficulty: 'Low',
+      leadValue: '$50–$200',
+      seeds: ['junk removal', 'junk hauling', 'trash removal'],
+      intent: ['junk removal [city]', 'junk hauling service [city]', 'furniture removal [city]', 'appliance removal near me', 'same day junk removal [city]'],
+      tip: 'Lower CPC but very easy to rank. Good starter niche to build your first page and prove the model before moving to higher-CPC niches.'
+    },
+    {
+      id: 'garage_door', icon: '🚗', name: 'Garage Door', cpcMin: 8, cpcMax: 20, difficulty: 'Low',
+      leadValue: '$80–$250',
+      seeds: ['garage door repair', 'garage door replacement', 'garage door opener'],
+      intent: ['garage door repair [city]', 'broken garage door [city]', 'garage door replacement [city]', 'garage door spring repair [city]', 'garage door opener repair near me'],
+      tip: '"Spring repair" is a high-intent keyword — springs break suddenly and people need it fixed same day. Prioritize this + "broken garage door".'
+    },
+    {
+      id: 'electrician', icon: '⚡', name: 'Electrician', cpcMin: 10, cpcMax: 22, difficulty: 'Medium',
+      leadValue: '$100–$350',
+      seeds: ['electrician', 'electrical repair', 'electrical contractor'],
+      intent: ['electrician [city]', 'electrical repair [city]', 'panel upgrade [city]', 'generator installation [city]', 'emergency electrician near me'],
+      tip: '"Panel upgrade" and "EV charger installation" are fast-growing keywords with low competition. Get ahead of the curve on those.'
+    },
+    {
+      id: 'personal_injury', icon: '⚖️', name: 'Personal Injury', cpcMin: 50, cpcMax: 150, difficulty: 'High',
+      leadValue: '$500–$5000',
+      seeds: ['personal injury lawyer', 'car accident attorney', 'injury attorney'],
+      intent: ['personal injury lawyer [city]', 'car accident attorney [city]', 'slip and fall lawyer [city]', 'truck accident attorney [city]', 'free consultation injury lawyer [city]'],
+      tip: 'Highest CPC of any niche. Extremely competitive in large cities but very winnable in mid-size markets (50k–300k pop). One client = huge payout.'
+    },
+    {
+      id: 'mold_remediation', icon: '🦠', name: 'Mold Remediation', cpcMin: 18, cpcMax: 38, difficulty: 'Low',
+      leadValue: '$200–$700',
+      seeds: ['mold removal', 'mold remediation', 'mold inspection'],
+      intent: ['mold removal [city]', 'mold remediation [city]', 'black mold removal [city]', 'mold inspection [city]', 'mold testing near me'],
+      tip: 'Underrated niche. Lower competition than water damage but similar CPC. Often pairs well — target both if building in the same city.'
+    },
+    {
+      id: 'solar', icon: '☀️', name: 'Solar Installation', cpcMin: 20, cpcMax: 50, difficulty: 'Medium',
+      leadValue: '$200–$800',
+      seeds: ['solar panel installation', 'solar company', 'solar panels'],
+      intent: ['solar panel installation [city]', 'solar company [city]', 'solar panels cost [city]', 'residential solar [city]', 'solar tax credit [city]'],
+      tip: 'High-income cities (>$90k) convert much better for solar. Your income filter is your best friend here. CPC spikes in spring/summer.'
+    }
+  ];
+
+  let allData = [];
+  let filteredData = [];
+  let currentSort = 'score';
+  let currentPage = 1;
+  let selectedNiche = null;
+  const PAGE_SIZE = 50;
+
+  // ── NICHE RENDERING ──────────────────────────────────────────
+  function initNiches() {
+    const grid = document.getElementById('nicheGrid');
+    grid.innerHTML = NICHES.map(n => `
+      <div class="niche-card" id="niche_${n.id}" onclick="selectNiche('${n.id}')">
+        <div class="niche-icon">${n.icon}</div>
+        <div class="niche-name">${n.name}</div>
+        <div class="niche-cpc">$${n.cpcMin}–$${n.cpcMax} CPC</div>
+      </div>
+    `).join('');
+  }
+
+  function selectNiche(id) {
+    selectedNiche = NICHES.find(n => n.id === id);
+    document.querySelectorAll('.niche-card').forEach(c => c.classList.remove('active'));
+    document.getElementById('niche_' + id).classList.add('active');
+
+    const n = selectedNiche;
+    const avgCpc = Math.round((n.cpcMin + n.cpcMax) / 2);
+
+    document.getElementById('keywordPanel').innerHTML = `
+      <div class="niche-stats">
+        <div class="niche-stat">Avg CPC<span>$${avgCpc}</span></div>
+        <div class="niche-stat">Est. Lead Value<span>${n.leadValue}</span></div>
+        <div class="niche-stat">Competition<span>${n.difficulty}</span></div>
+      </div>
+
+      <div class="kw-section-title">Seed Keywords — paste into SEMrush Keyword Magic Tool</div>
+      <div class="kw-tags">${n.seeds.map(k => `<span class="kw-tag" title="Click to copy" onclick="copyKw(this,'${k}')">${k}</span>`).join('')}</div>
+
+      <div class="kw-section-title">High-Intent Local Keyword Templates — replace [city] with your target</div>
+      <div class="kw-tags">${n.intent.map(k => `<span class="kw-tag" onclick="copyKw(this,'${k}')">${k}</span>`).join('')}</div>
+
+      <div class="semrush-tip">
+        <strong>SEMrush Settings:</strong> KD &lt; 30 · CPC &gt; $${n.cpcMin} · Intent: Commercial + Transactional · Volume: 50+<br>
+        <strong>Pro Tip:</strong> ${n.tip}
+      </div>
+    `;
+    document.getElementById('keywordPanel').classList.add('visible');
+
+    // Re-render table with CPC scores
+    if (filteredData.length) sortAndRender();
+  }
+
+  function copyKw(el, text) {
+    navigator.clipboard.writeText(text).then(() => {+
+      const orig = el.textContent;
+      el.textContent = '✓ copied';
+      el.style.borderColor = 'var(--accent)';
+      el.style.color = 'var(--accent)';
+      setTimeout(() => { el.textContent = orig; el.style.borderColor = ''; el.style.color = ''; }, 1200);
+    });
+  }
+
+  // ── OPPORTUNITY SCORE ────────────────────────────────────────
+  // Score 0–100 combining income, population sweet spot, and CPC
+  function calcScore(d) {
+    const cpc = selectedNiche ? (selectedNiche.cpcMin + selectedNiche.cpcMax) / 2 : 15;
+
+    // Income score: $80k = 40pts, $150k+ = 100pts
+    const incScore = Math.min(100, Math.round(((d.income - 60000) / 90000) * 100));
+
+    // Population sweet spot: 50k–300k = ideal for rank & rent
+    let popScore;
+    if (d.population < 20000) popScore = 20;
+    else if (d.population < 50000) popScore = 55;
+    else if (d.population <= 300000) popScore = 100;
+    else if (d.population <= 500000) popScore = 75;
+    else popScore = 40;
+
+    // CPC weight
+    const cpcWeight = Math.min(1.5, cpc / 20);
+
+    return Math.round(((incScore * 0.5) + (popScore * 0.5)) * cpcWeight);
+  }
+
+  // ── STATUS / ERROR ───────────────────────────────────────────
+  function setStatus(msg, show = true) {
+    const el = document.getElementById('status');
+    document.getElementById('statusText').innerHTML = msg;
+    el.classList.toggle('visible', show);
+  }
+
+  function setError(msg) {
+    const el = document.getElementById('errorBox');
+    el.textContent = msg;
+    el.classList.toggle('visible', !!msg);
+  }
+
+  // ── FETCH ────────────────────────────────────────────────────
+  async function fetchData() {
+    const btn = document.getElementById('fetchBtn');
+    btn.disabled = true;
+    setError('');
+    document.getElementById('resultsSection').style.display = 'none';
+
+    const stateFilter = document.getElementById('stateFilter').value;
+    setStatus('<strong>Querying Census Bureau API...</strong> This may take 10–20 seconds for all US cities.');
+
+    try {
+      const vars = 'NAME,B19013_001E,B01003_001E';
+      const keyParam = API_KEY ? `&key=${API_KEY}` : '';
+      const geo = stateFilter
+        ? `&for=place:*&in=state:${stateFilter}`
+        : `&for=place:*&in=state:*`;
+
+      const url = `${CENSUS_API}?get=${vars}${geo}${keyParam}`;
+      setStatus('<strong>Downloading city data...</strong> Fetching all US places from Census API...');
+
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Census API returned ${res.status}. Try again in a moment.`);
+
+      const json = await res.json();
+      setStatus('<strong>Processing data...</strong> Parsing and filtering cities...');
+
+      allData = json.slice(1).map(row => ({
+        name: row[0].replace(/ city| town| village| borough| municipality| CDP| \(balance\)| city and county/gi, '').trim(),
+        rawName: row[0],
+        income: parseInt(row[1]),
+        population: parseInt(row[2]),
+        stateCode: row[3],
+        stateAbbr: STATE_NAMES[row[3]] || row[3]
+      })).filter(d => d.income > 0 && d.population > 0);
+
+      document.getElementById('nichePanel').classList.add('visible');
+      applyFilters();
+
+    } catch (err) {
+      setStatus('', false);
+      const isCors = err.message.includes('fetch') || err.message.includes('Failed');
+      if (isCors) {
+        setError('CORS Error: Open this file via local server, not by double-clicking. See instructions above.');
+        document.getElementById('corsHelp').style.display = 'block';
+      } else {
+        setError('Error: ' + err.message);
+      }
+    }
+    btn.disabled = false;
+  }
+
+  // ── FILTER / SORT / RENDER ───────────────────────────────────
+  function applyFilters() {
+    const minPop = parseInt(document.getElementById('minPop').value) || 0;
+    const maxPop = parseInt(document.getElementById('maxPop').value) || Infinity;
+    const minInc = parseInt(document.getElementById('minIncome').value) || 0;
+    const maxInc = parseInt(document.getElementById('maxIncome').value) || Infinity;
+
+    filteredData = allData.filter(d =>
+      d.population >= minPop && d.population <= maxPop &&
+      d.income >= minInc && d.income <= maxInc
+    );
+
+    currentPage = 1;
+    sortAndRender();
+    setStatus('', false);
+    document.getElementById('resultsSection').style.display = 'block';
+    document.getElementById('exportBtn').disabled = filteredData.length === 0;
+  }
+
+  function setSort(field) {
+    currentSort = field;
+    currentPage = 1;
+    document.querySelectorAll('.sort-btn').forEach(b => b.classList.toggle('active', b.dataset.sort === field));
+    sortAndRender();
+  }
+
+  function sortAndRender() {
+    filteredData.sort((a, b) => {
+      if (currentSort === 'score')      return calcScore(b) - calcScore(a);
+      if (currentSort === 'income')     return b.income - a.income;
+      if (currentSort === 'population') return b.population - a.population;
+      if (currentSort === 'name')       return a.name.localeCompare(b.name);
+    });
+    renderStats();
+    renderTable();
+    renderPagination();
+  }
+
+  function renderStats() {
+    const total = filteredData.length;
+    const avgIncome = total ? Math.round(filteredData.reduce((s, d) => s + d.income, 0) / total) : 0;
+    const avgPop    = total ? Math.round(filteredData.reduce((s, d) => s + d.population, 0) / total) : 0;
+    const topScore  = total ? filteredData.reduce((m, d) => calcScore(d) > calcScore(m) ? d : m) : null;
+
+    document.getElementById('statsBar').innerHTML = `
+      <div class="stat-pill">Total Cities: <span class="val">${total.toLocaleString()}</span></div>
+      <div class="stat-pill">Avg Income: <span class="val">$${avgIncome.toLocaleString()}</span></div>
+      <div class="stat-pill">Avg Population: <span class="val">${avgPop.toLocaleString()}</span></div>
+      ${topScore ? `<div class="stat-pill">Top Opportunity: <span class="val">${topScore.name}, ${topScore.stateAbbr}</span></div>` : ''}
+      ${selectedNiche ? `<div class="stat-pill">Niche: <span class="val">${selectedNiche.icon} ${selectedNiche.name}</span></div>` : ''}
+    `;
+  }
+
+  function renderTable() {
+    const tbody   = document.getElementById('tableBody');
+    const empty   = document.getElementById('emptyState');
+    const countEl = document.getElementById('resultCount');
+
+    const start    = (currentPage - 1) * PAGE_SIZE;
+    const pageData = filteredData.slice(start, start + PAGE_SIZE);
+
+    countEl.innerHTML = `Showing <strong>${start + 1}–${Math.min(start + PAGE_SIZE, filteredData.length)}</strong> of <strong>${filteredData.length.toLocaleString()}</strong> cities`;
+
+    if (!filteredData.length) {
+      tbody.innerHTML = '';
+      empty.classList.add('visible');
+      return;
+    }
+    empty.classList.remove('visible');
+
+    const maxPop = Math.max(...filteredData.map(d => d.population));
+    const cpc    = selectedNiche ? `$${selectedNiche.cpcMin}–$${selectedNiche.cpcMax}` : '—';
+
+    tbody.innerHTML = pageData.map((d, i) => {
+      const rank        = start + i + 1;
+      const barWidth    = Math.round((d.population / maxPop) * 80);
+      const incomeClass = d.income >= 120000 ? 'income-high' : d.income >= 90000 ? 'income-mid' : 'income-low';
+      const score       = calcScore(d);
+      const scoreClass  = score >= 80 ? 'score-high' : score >= 50 ? 'score-mid' : 'score-low';
+
+      return `
+        <tr>
+          <td class="rank-cell">${rank}</td>
+          <td>
+            <span class="city-name">${d.name}</span>
+            <span class="state-badge">${d.stateAbbr}</span>
+          </td>
+          <td><span class="${incomeClass} income-cell">$${d.income.toLocaleString()}</span></td>
+          <td>
+            <div class="pop-bar-wrap">
+              <span class="pop-cell">${d.population.toLocaleString()}</span>
+              <div class="pop-bar" style="width:${barWidth}px"></div>
+            </div>
+          </td>
+          <td style="font-family:'Space Mono',monospace;font-size:12px;color:var(--warn);">${cpc}</td>
+          <td><span class="${scoreClass}" style="font-family:'Space Mono',monospace;font-size:13px;">${score}</span></td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function renderPagination() {
+    const total = Math.ceil(filteredData.length / PAGE_SIZE);
+    const pag   = document.getElementById('pagination');
+    if (total <= 1) { pag.innerHTML = ''; return; }
+
+    let html = `<button class="page-btn" onclick="goPage(${currentPage - 1})" ${currentPage === 1 ? 'disabled' : ''}>← Prev</button>`;
+    const pages = [];
+    for (let p = 1; p <= total; p++) {
+      if (p === 1 || p === total || (p >= currentPage - 2 && p <= currentPage + 2)) pages.push(p);
+    }
+    let last = 0;
+    for (const p of pages) {
+      if (last && p - last > 1) html += `<span class="page-info">…</span>`;
+      html += `<button class="page-btn ${p === currentPage ? 'active' : ''}" onclick="goPage(${p})">${p}</button>`;
+      last = p;
+    }
+    html += `<button class="page-btn" onclick="goPage(${currentPage + 1})" ${currentPage === total ? 'disabled' : ''}>Next →</button>`;
+    html += `<span class="page-info">Page ${currentPage} of ${total}</span>`;
+    pag.innerHTML = html;
+  }
+
+  function goPage(p) {
+    const total = Math.ceil(filteredData.length / PAGE_SIZE);
+    if (p < 1 || p > total) return;
+    currentPage = p;
+    renderTable();
+    renderPagination();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // ── EXPORT ───────────────────────────────────────────────────
+  function exportCSV() {
+    if (!filteredData.length) return;
+    const niche   = selectedNiche ? selectedNiche.name : 'None';
+    const cpc     = selectedNiche ? `$${selectedNiche.cpcMin}-$${selectedNiche.cpcMax}` : '';
+    const headers = ['Rank','City','State','Median Household Income','Population','Est CPC','Opportunity Score','Niche'];
+    const rows    = filteredData.map((d, i) => [
+      i + 1, `"${d.name}"`, d.stateAbbr, d.income, d.population, cpc, calcScore(d), niche
+    ]);
+    const csv  = [headers, ...rows].map(r => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = `rank-rent-cities-${Date.now()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // ── INIT ─────────────────────────────────────────────────────
+  initNiches();
+  document.querySelectorAll('#minPop,#maxPop,#minIncome,#maxIncome').forEach(el => {
+    el.addEventListener('keydown', e => { if (e.key === 'Enter' && allData.length) applyFilters(); });
+  });
+</script>
+</body>
+</html>
